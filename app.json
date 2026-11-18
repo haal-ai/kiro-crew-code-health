@@ -1,0 +1,42 @@
+{
+  "name": "code-health",
+  "version": "0.1.2",
+  "displayName": "Code Health",
+  "description": "Measures a local Python repository with pluggable code-health metrics — AI maintainability, missing docstrings, non-SRP functions and classes, uncovered lines — then improves one metric with an AI keep-or-revert loop. Every change must pass the repo's tests, must improve the chosen metric by a real margin, and must not make the other metrics worse. Kept changes are commits on a separate branch for you to review; your checkout is never touched.",
+  "author": "Kiro Crew Maintainers",
+  "license": "MIT",
+  "tags": ["code-quality", "developer-tools", "git", "local", "refactoring"],
+  "highlights": [
+    "Pluggable metrics: one Python class per metric, all summed per file so one improved file always counts",
+    "Calibration first: each metric must see a known-bad file before any AI change is judged",
+    "Keep-or-revert: tests must pass, the target must improve, the other metrics act as guards",
+    "Works in its own git worktree and branch; nothing is pushed or merged",
+    "The AI editor has file tools only — no shell — and can write only inside the run worktree"
+  ],
+  "defaultEnabled": false,
+  "platform": { "os": ["macos", "linux"] },
+  "agents": ["agents/code-health-editor.json"],
+  "backend": {
+    "hooks": { "routes": "backend.routes:register_routes" }
+  },
+  "ui": {
+    "entry": "index.mjs",
+    "pages": [{ "route": "/code-health", "label": "Code Health", "iconUrl": "icon.svg" }]
+  },
+  "permissions": {
+    "api": ["/api/apps/code-health", "/api/apps/code-health/*"],
+    "mcpTools": [],
+    "storage": true,
+    "network": false
+  },
+  "dependencies": { "commands": ["git", "kiro-cli"] },
+  "setup": { "onInstall": "bash install.sh", "onUpdate": "bash install.sh" },
+  "iconUrl": "/app-assets/code-health/icon.svg",
+  "useCases": [
+    "Find the files that are hardest for an AI agent to maintain, then let the loop split and simplify them one verified commit at a time.",
+    "Add missing docstrings or new tests for uncovered code, with every change checked against your own test suite."
+  ],
+  "configuration": [
+    "Set the repository, its source and test folders, and the test command in the page. The test command runs in the Python you choose, so the target's own environment is used."
+  ]
+}
