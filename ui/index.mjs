@@ -133,6 +133,7 @@ function mount(root) {
     model: el("input", { type: "text", placeholder: "empty = agent default" }),
     attempts: el("input", { type: "number", min: "1", max: "5" }),
     tolerance: el("input", { type: "number", min: "0", max: "10", step: "0.5" }),
+    giveUp: el("input", { type: "number", min: "0", max: "50" }),
   };
   const metricBoxes = el("div", { class: "metrics" });
   const setupMsg = el("div");
@@ -150,7 +151,8 @@ function mount(root) {
       el("div", {}, el("label", { text: "Extra environment for tests, one KEY=VALUE per line (relative paths resolve in the worktree)" }), f.env),
       el("div", {}, el("label", { text: "Model for the AI editor" }), f.model,
         el("label", { text: "AI tries per cycle (a retry is told why the last try was refused)" }), f.attempts,
-        el("label", { text: "Guard tolerance: % of a guard metric's start value it may worsen per cycle (at least its floor)" }), f.tolerance)),
+        el("label", { text: "Guard tolerance: % of a guard metric's start value it may worsen per cycle (at least its floor)" }), f.tolerance,
+        el("label", { text: "Stop a run after this many rejected cycles in a row (0 = never)" }), f.giveUp)),
     el("label", { text: "Metrics to measure (the ones not being improved act as guards)" }), metricBoxes,
     el("div", { class: "row" }, saveBtn), setupMsg,
   );
@@ -166,6 +168,7 @@ function mount(root) {
     f.model.value = cfg.model || "";
     f.attempts.value = String(cfg.attempts || 2);
     f.tolerance.value = String(cfg.guard_tolerance_pct ?? 1);
+    f.giveUp.value = String(cfg.max_rejected_in_a_row ?? 3);
     renderMetricBoxes();
   }
 
@@ -191,7 +194,7 @@ function mount(root) {
       if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
     }
     const metrics = [...metricBoxes.querySelectorAll("input[type=checkbox]")].filter((b) => b.checked).map((b) => b.dataset.id);
-    const body = { repo: f.repo.value.trim(), source_dirs: csv(f.source.value), test_dirs: csv(f.tests.value), test_cmd: f.cmd.value.trim(), python: f.python.value.trim(), env, model: f.model.value.trim(), attempts: Math.max(1, Math.min(5, Number(f.attempts.value) || 2)), guard_tolerance_pct: Math.max(0, Math.min(10, Number(f.tolerance.value) || 0)), metrics };
+    const body = { repo: f.repo.value.trim(), source_dirs: csv(f.source.value), test_dirs: csv(f.tests.value), test_cmd: f.cmd.value.trim(), python: f.python.value.trim(), env, model: f.model.value.trim(), attempts: Math.max(1, Math.min(5, Number(f.attempts.value) || 2)), guard_tolerance_pct: Math.max(0, Math.min(10, Number(f.tolerance.value) || 0)), max_rejected_in_a_row: Math.max(0, Math.min(50, Math.trunc(Number(f.giveUp.value) || 0))), metrics };
     setupMsg.innerHTML = "";
     try {
       const r = await api("/settings", { body });

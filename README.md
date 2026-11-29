@@ -48,6 +48,8 @@ always moves the total by its own gain, whatever the size of the repo.
    its floor, and no other enabled metric got worse by more than
    max(its floor, `guard_tolerance_pct` (default 1%) of its value at the start).
    A refused try is retried once (`attempts`, default 2) with the reason in the prompt.
+   After `max_rejected_in_a_row` (default 3, 0 = never) rejected cycles in a row the run
+   stops early, so a run that keeps failing does not spend every remaining cycle.
    Kept: a commit on the run branch. Rejected: reset. The reason and diff are recorded.
 6. The worktree is removed. The branch stays if something was kept: review and merge
    it yourself. Nothing is pushed.

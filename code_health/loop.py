@@ -15,7 +15,8 @@ A RUN, step by step:
      more than max(its floor, guard_tolerance_pct of its start value).
    A refused try is retried (``attempts``) with the reason in the prompt.
    Pass: commit on the run branch. Fail: reset the worktree. Either way the result,
-   the reason and the diff are recorded.
+   the reason and the diff are recorded. After ``max_rejected_in_a_row`` rejected
+   cycles in a row the run stops early.
 6. Remove the worktree. Keep the branch if anything was committed.
 
 Only one job runs at a time.
@@ -233,6 +234,8 @@ class Engine:
             self._calibrate(wt, config, metric_id, current[metric_id])
             tried: set[str] = set()
             sloc_now = gates.total_sloc(wt, config.get("source_dirs") or ["."])
+            give_up_after = max_rejected_in_a_row(config)
+            rejected_in_a_row = 0
             for cycle in range(1, cycles + 1):
                 if self._stop.is_set():
                     break
@@ -244,6 +247,12 @@ class Engine:
                 outcome = self._cycle(cycle, wt, config, metric_id, ids, target, current, sloc_now)
                 if outcome is not None:
                     current, sloc_now = outcome
+                    rejected_in_a_row = 0
+                    continue
+                rejected_in_a_row += 1
+                if give_up_after and rejected_in_a_row > give_up_after:
+                    self._note(f"stopping early: {give_up_after} cycles in a row were rejected")
+                    break
         finally:
             self._step("cleaning up the worktree")
             gitops.remove_run_worktree(top, wt)
@@ -451,6 +460,13 @@ def retry_prompt(prompt: str, reason: str, still: list[str]) -> str:
         "If a test fails, read that test to see which behaviour it expects and keep that "
         "behaviour exactly. If part of your change cannot be made safe, undo that part."
     )
+
+
+def max_rejected_in_a_row(config: dict[str, Any]) -> int:
+    """How many rejected cycles in a row end a run early; 0 means never. Each cycle
+    costs an AI step and a test run, so a run that keeps failing should stop."""
+    value = config.get("max_rejected_in_a_row", 3)
+    return value if isinstance(value, int) and value > 0 else 0
 
 
 def check_config(config: dict[str, Any]) -> list[str]:

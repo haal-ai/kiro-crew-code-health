@@ -228,3 +228,46 @@ def test_measure_job_reports_every_metric(sample_config) -> None:
     assert job["status"] == "done", job["error"]
     assert set(job["baseline"]) == {"ai-maintainability", "docstrings", "srp"}
     assert job["baseline"]["srp"]["value"] == 1
+
+
+def _add_wide_modules(repo: Path, n: int) -> None:
+    for i in range(n):
+        (repo / "pkg" / f"wide_{i}.py").write_text(
+            f'"""Wide helper number {i}."""\n\n\ndef wide_{i}(a, b, c, d, e, f):\n'
+            '    """Add six numbers into one total."""\n    return a + b + c + d + e + f\n'
+        )
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", "wide helpers", cwd=repo)
+
+
+def test_a_run_stops_early_after_too_many_rejections_in_a_row(sample_config, sample_repo: Path) -> None:
+    _add_wide_modules(sample_repo, 4)
+    job = _run(dict(sample_config, max_rejected_in_a_row=2), "srp", 5, FakeEditor())
+    assert job["status"] == "done", job["error"]
+    assert job["kept"] == 0
+    assert 0 < len(job["results"]) < 5
+    assert all(r["reason"] == "the AI made no change" for r in job["results"])
+    assert any("in a row were rejected" in a["msg"] for a in job["activity"])
+
+
+def test_zero_rejections_in_a_row_never_stops_a_run_early(sample_config, sample_repo: Path) -> None:
+    _add_wide_modules(sample_repo, 4)
+    job = _run(dict(sample_config, max_rejected_in_a_row=0), "srp", 5, FakeEditor())
+    assert len(job["results"]) == 5
+    assert not any("in a row" in a["msg"] for a in job["activity"])
+
+
+def test_a_kept_cycle_resets_the_rejection_count(sample_config, sample_repo: Path) -> None:
+    _add_wide_modules(sample_repo, 4)
+    job = _run(dict(sample_config, max_rejected_in_a_row=5), "srp", 3, FakeEditor(None, _flatten_keep_double))
+    assert [r["outcome"] for r in job["results"]] == ["rejected", "kept", "rejected"]
+
+
+def test_max_rejected_in_a_row_setting() -> None:
+    from code_health.loop import max_rejected_in_a_row
+
+    assert max_rejected_in_a_row({}) == 3
+    assert max_rejected_in_a_row({"max_rejected_in_a_row": 0}) == 0
+    assert store.validate_patch({"max_rejected_in_a_row": 4}) == ({"max_rejected_in_a_row": 4}, [])
+    for bad in (-1, 51, "3", True):
+        assert store.validate_patch({"max_rejected_in_a_row": bad})[1]

@@ -25,6 +25,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "test_timeout_s": 900,
     "attempts": 2,  # AI tries per cycle; a retry sees why the previous try was refused
     "guard_tolerance_pct": 1.0,  # a guard may worsen per cycle by max(floor, this % of its start value)
+    "max_rejected_in_a_row": 3,  # stop a run after this many rejected cycles in a row; 0 = never
     "srp": {},  # optional overrides of the non-SRP limits
 }
 
@@ -87,6 +88,11 @@ def validate_patch(patch: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         elif key == "attempts":
             if not isinstance(value, int) or not 1 <= value <= 5:
                 errors.append("attempts must be a number between 1 and 5")
+                continue
+            clean[key] = value
+        elif key == "max_rejected_in_a_row":
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 50:
+                errors.append("max_rejected_in_a_row must be a number between 0 and 50")
                 continue
             clean[key] = value
         elif key == "guard_tolerance_pct":
